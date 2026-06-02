@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مسار العوجا - تاريخ المملكة</title>
+    <style>
+        /* المتغيرات (الألوان والهوية) */
+        :root {
+            /* الثيم الليلي (افتراضي) */
+            --bg-color: #0b0f0c; /* أسود مخضر خفيف جداً */
+            --card-bg: #151c18;
+            --text-main: #f0f4f1;
+            --text-muted: #8a998f;
+            --accent-green: #008f51; /* أخضر علم المملكة */
+            --accent-sand: #c2a878; /* لون طين الدرعية */
+            --success-color: #00a650;
+            --error-color: #e63946;
+            --border-color: #243329;
+            --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+        }
+
+        [data-theme="light"] {
+            /* الثيم النهاري */
+            --bg-color: #fcfbf9; /* أبيض كريمي */
+            --card-bg: #ffffff;
+            --text-main: #1a231e;
+            --text-muted: #66756b;
+            --accent-green: #006c35; /* أخضر علم المملكة داكن */
+            --accent-sand: #b8975e; 
+            --border-color: #e0d8c8; /* رمادي مائل للرملي */
+            --card-shadow: 0 10px 30px rgba(184, 151, 94, 0.15);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+        
+        body {
+            background-color: var(--bg-color);
+            background-image: radial-gradient(var(--border-color) 1px, transparent 1px);
+            background-size: 30px 30px;
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 2px solid var(--accent-green);
+            background-color: var(--card-bg);
+            z-index: 10;
+        }
+
+        .logo { font-weight: bold; font-size: 22px; color: var(--accent-green); }
+        .logo span { color: var(--accent-sand); }
+
+        .controls button {
+            background: none;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 6px 12px;
+            border-radius: 20px;
+            margin-right: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .controls button:hover { border-color: var(--accent-sand); color: var(--accent-sand); }
+
+        /* شاشات الإعداد والنهاية */
+        #setup-screen, #end-screen {
+            flex: 1; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            padding: 20px; text-align: center;
+            overflow-y: auto;
+        }
+
+        .setup-box {
+            background: var(--card-bg); padding: 30px;
+            border-radius: 15px; border: 1px solid var(--border-color);
+            width: 100%; max-width: 400px;
+            box-shadow: var(--card-shadow);
+        }
+        .setup-box h2 { margin-bottom: 20px; color: var(--accent-sand); }
+        .setup-box select, .setup-box input {
+            width: 100%; padding: 12px; margin-bottom: 15px;
+            border-radius: 8px; border: 1px solid var(--border-color);
+            background: var(--bg-color); color: var(--text-main); font-size: 16px;
+            outline: none;
+        }
+        .start-btn {
+            background: var(--accent-green) !important; color: #fff !important;
+            font-weight: bold; cursor: pointer; border: none !important;
+            width: 100%; padding: 15px; border-radius: 8px; font-size: 18px;
+            transition: transform 0.2s;
+        }
+        .start-btn:active { transform: scale(0.95); }
+
+        /* منطقة الاختبار والبطاقات */
+        #quiz-container {
+            flex: 1; display: none; flex-direction: column;
+            align-items: center; justify-content: center; position: relative;
+            padding: 20px;
+        }
+
+        .card-wrapper {
+            position: relative;
+            width: 100%; max-width: 400px;
+            height: 450px;
+        }
+
+        .card {
+            background: var(--card-bg); border: 2px solid var(--border-color);
+            border-radius: 20px; padding: 30px; width: 100%; height: 100%;
+            text-align: center; position: absolute;
+            box-shadow: var(--card-shadow);
+            display: flex; flex-direction: column; justify-content: center;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            will-change: transform;
+            touch-action: none; /* مهم للسحب */
+        }
+
+        .question-badge {
+            position: absolute; top: 15px; right: 15px;
+            background: var(--accent-sand); color: #000;
+            padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold;
+        }
+
+        .question-text { font-size: 22px; margin-bottom: 30px; line-height: 1.6; color: var(--text-main); }
+        
+        .options-grid { display: grid; grid-template-columns: 1fr; gap: 12px; width: 100%; }
+        .option-btn {
+            background: var(--bg-color); border: 1px solid var(--border-color);
+            color: var(--text-main); padding: 15px; border-radius: 10px;
+            font-size: 16px; cursor: pointer; transition: 0.2s; text-align: right;
+            font-family: inherit;
+        }
+        .option-btn:active { background: var(--border-color); }
+
+        /* التلميحات فوق البطاقة أثناء السحب (لأسئلة الصح والخطأ) */
+        .swipe-stamp {
+            position: absolute; top: 40px; font-size: 30px; font-weight: bold;
+            padding: 5px 15px; border-radius: 10px; border: 3px solid;
+            opacity: 0; z-index: 10; pointer-events: none;
+        }
+        .stamp-right { left: 20px; color: var(--success-color); border-color: var(--success-color); transform: rotate(-15deg); }
+        .stamp-left { right: 20px; color: var(--error-color); border-color: var(--error-color); transform: rotate(15deg); }
+
+        /* منطقة الترتيب (Arrange) */
+        .arrange-container { display: flex; flex-direction: column; gap: 10px; }
+        .arrange-item {
+            background: var(--bg-color); border: 1px solid var(--accent-sand);
+            padding: 12px; border-radius: 8px; cursor: pointer;
+            transition: 0.2s;
+        }
+        .arrange-item.selected { background: var(--accent-green); color: white; border-color: var(--accent-green); }
+        .arrange-result { margin-top: 15px; min-height: 40px; border: 2px dashed var(--border-color); border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+        .arrange-tag { background: var(--accent-sand); color: #000; padding: 5px 10px; border-radius: 5px; font-size: 14px; }
+
+        /* التنبيهات */
+        #toast {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold; color: white;
+            opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 100;
+        }
+
+        .hardcore-timer { height: 6px; background: var(--error-color); width: 100%; position: fixed; top: 0; left: 0; display: none; z-index: 9999; }
+        
+        .instructions { font-size: 13px; color: var(--text-muted); margin-top: 15px; }
+          /* تصميم الرقعة المائية */
+        .watermark {
+            position: fixed;
+            bottom: 10px;
+            right: 15px;
+            font-size: 14px;
+            color: var(--text-muted);
+            opacity: 0.6; /* درجة الشفافية */
+            z-index: 1000;
+            pointer-events: none; /* مهم جداً حتى لا يعيق لمس أو سحب البطاقات */
+            font-weight: bold;
+        }
+
+    </style>
+</head>
+<body data-theme="dark">
+
+    <header>
+        <div class="logo">تاريخ <span>المملكة</span> 🇸🇦</div>
+        <div class="controls">
+            <button onclick="toggleTheme()" title="تغيير الثيم">🌓</button>
+            <button id="skip-btn" style="display:none;" onclick="skipQuestion()">⏭ تخطي</button>
+        </div>
+    </header>
+
+    <div id="timer-bar" class="hardcore-timer"></div>
+
+    <div id="setup-screen">
+        <div class="setup-box">
+            <h2>إعدادات التحدي ⚔️</h2>
+            
+            <select id="chapter-select">
+                <option value="all">شامل (كافة المقرر)</option>
+                <option value="state1">الدولة السعودية الأولى</option>
+                <option value="state2">الدولة السعودية الثانية</option>
+                <option value="ksa">المملكة العربية السعودية</option>
+            </select>
+
+            <select id="mode-select">
+                <option value="normal">تدريب (عادي)</option>
+                <option value="hardcore">تحدي الوقت 🔥 (10 ثواني)</option>
+            </select>
+
+            <button class="start-btn" onclick="startEngine()">توكلنا على الله 🚀</button>
+            <p class="instructions">ملاحظة: لأسئلة الصح والخطأ، اسحب البطاقة لليمين (لإجابة صح) أو لليسار (لإجابة خطأ).</p>
+        </div>
+    </div>
+
+    <div id="quiz-container">
+        <div id="toast"></div>
+        <div class="card-wrapper" id="card-area">
+            </div>
+    </div>
+
+    <div id="end-screen" style="display:none;">
+        <div class="setup-box">
+            <h2>النتيجة النهائية 📜</h2>
+            <h1 id="final-score" style="font-size: 48px; margin-bottom: 10px; color: var(--accent-green);">0/0</h1>
+            <p id="final-message" style="font-size: 18px; margin-bottom: 30px; color: var(--accent-sand);"></p>
+            
+            <button onclick="location.reload()" class="start-btn" style="background:var(--border-color)!important; color:var(--text-main)!important; margin-bottom:10px;">
+                🔄 إعادة التحدي
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // قاعدة البيانات (مستخرجة من الملف المرفق)
+        const questionsDB = [
+            // الدولة السعودية الأولى
+            { chapter: 'state1', type: 'mcq', q: 'تنتسب أسرة آل سعود إلى قبيلة:', options: ['بني تميم', 'بني حنيفة', 'قحطان', 'عتيبة'], answer: 'بني حنيفة' },
+            { chapter: 'state1', type: 'fill', q: 'الذي أسس الدرعية عام 850هـ هو _______', answer: 'مانع المريدي' },
+            { chapter: 'state1', type: 'tf', q: 'استمرت الدولة السعودية الأولى لمدة 94 عاماً.', answer: true },
+            { chapter: 'state1', type: 'mcq', q: 'عاصمة الدولة السعودية الأولى هي:', options: ['الرياض', 'جدة', 'الدرعية', 'حائل'], answer: 'الدرعية' },
+            { chapter: 'state1', type: 'mcq', q: 'في عهد أي إمام بلغت الدولة السعودية الأولى قمة اتساعها؟', options: ['محمد بن سعود', 'عبدالعزيز بن محمد', 'سعود بن عبدالعزيز', 'عبدالله بن سعود'], answer: 'سعود بن عبدالعزيز' },
+            { chapter: 'state1', type: 'tf', q: 'سقطت الدولة السعودية الأولى عام 1233هـ على يد جيوش الإمبراطورية العثمانية بقيادة محمد علي باشا.', answer: true },
+            { chapter: 'state1', type: 'mcq', q: 'انضمت الرياض للدولة السعودية الأولى وهرب أميرها دهام بن دواس في عام:', options: ['1157هـ', '1187هـ', '1202هـ', '1210هـ'], answer: '1187هـ' },
+            
+            // الدولة السعودية الثانية
+            { chapter: 'state2', type: 'tf', q: 'عاصمة الدولة السعودية الثانية هي الدرعية.', answer: false }, // العاصمة الرياض
+            { chapter: 'state2', type: 'mcq', q: 'من هو مؤسس الدولة السعودية الثانية؟', options: ['تركي بن عبدالله', 'فيصل بن تركي', 'سعود بن فيصل', 'عبدالرحمن بن فيصل'], answer: 'تركي بن عبدالله' },
+            { chapter: 'state2', type: 'mcq', q: 'وقعت "موقعة السبية" وهُزمت فيها بني خالد على يد الأمير فيصل بن تركي عام:', options: ['1240هـ', '1245هـ', '1282هـ', '1287هـ'], answer: '1245هـ' },
+            { chapter: 'state2', type: 'tf', q: 'تولى الإمام فيصل بن تركي الحكم في الدولة السعودية الثانية لمرتين.', answer: true },
+            { chapter: 'state2', type: 'fill', q: 'آخر أئمة الدولة السعودية الثانية هو الإمام _______ وهو والد الملك عبدالعزيز.', answer: 'عبدالرحمن بن فيصل' },
+            
+            // المملكة العربية السعودية
+            { chapter: 'ksa', type: 'mcq', q: 'استرد الملك عبدالعزيز مدينة الرياض عام:', options: ['1319هـ', '1321هـ', '1324هـ', '1351هـ'], answer: '1319هـ' },
+            { chapter: 'ksa', type: 'arrange', q: 'رتب الملوك التالين حسب تسلسل توليهم الحكم:', options: ['سعود', 'خالد', 'فيصل', 'فهد'], answer: ['سعود', 'فيصل', 'خالد', 'فهد'] },
+            { chapter: 'ksa', type: 'tf', q: 'تم تغيير مسمى الدولة إلى "المملكة العربية السعودية" عام 1351هـ.', answer: true },
+            { chapter: 'ksa', type: 'mcq', q: 'متى تم اكتشاف النفط بكميات تجارية في المملكة؟', options: ['1351هـ', '1357هـ', '1376هـ', '1407هـ'], answer: '1357هـ' },
+            { chapter: 'ksa', type: 'mcq', q: 'تم إنشاء أول جامعة في المملكة (جامعة الملك سعود) في عهد الملك:', options: ['عبدالعزيز', 'سعود', 'فيصل', 'فهد'], answer: 'سعود' },
+            { chapter: 'ksa', type: 'tf', q: 'الملك سلمان بن عبدالعزيز هو أول من تلقب بلقب خادم الحرمين الشريفين.', answer: false }, // الملك فهد هو الأول
+            { chapter: 'ksa', type: 'mcq', q: 'تم تعيين الأمير محمد بن سلمان ولياً للعهد عام:', options: ['1436هـ', '1438هـ', '1444هـ', '1432هـ'], answer: '1438هـ' },
+            { chapter: 'ksa', type: 'fill', q: 'مدة حكم الملك فهد بن عبدالعزيز رحمه الله هي _______ عاماً.', answer: '24' }
+        ];
+
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let score = { correct: 0, wrong: 0, skipped: 0 };
+        let timerInterval;
+        
+        // متغيرات الترتيب
+        let arrangeSelection = [];
+        let expectedArrange = [];
+
+        // متغيرات السحب (Swipe)
+        let isDragging = false;
+        let startX = 0, currentX = 0;
+        let activeCard = null;
+
+        function toggleTheme() {
+            const body = document.body;
+            const current = body.getAttribute('data-theme');
+            body.setAttribute('data-theme', current === 'light' ? 'dark' : 'light');
+        }
+
+        function startEngine() {
+            const chapter = document.getElementById('chapter-select').value;
+            const mode = document.getElementById('mode-select').value;
+            
+            if (chapter === 'all') {
+                currentQuestions = [...questionsDB];
+            } else {
+                currentQuestions = questionsDB.filter(q => q.chapter === chapter);
+            }
+            
+            // خلط الأسئلة
+            currentQuestions.sort(() => Math.random() - 0.5);
+            currentIndex = 0;
+            score = { correct: 0, wrong: 0, skipped: 0 };
+            
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('quiz-container').style.display = 'flex';
+            document.getElementById('skip-btn').style.display = 'inline-block';
+            
+            if(mode === 'hardcore') {
+                document.getElementById('timer-bar').style.display = 'block';
+            }
+            
+            renderCard();
+        }
+
+        function renderCard() {
+            if (currentIndex >= currentQuestions.length) {
+                endQuiz(); return;
+            }
+
+            const q = currentQuestions[currentIndex];
+            const area = document.getElementById('card-area');
+            area.innerHTML = ''; 
+
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.id = 'active-card';
+
+            let typeLabel = q.type === 'tf' ? 'صح/خطأ (اسحب البطاقة)' : q.type === 'mcq' ? 'اختيارات' : q.type === 'arrange' ? 'ترتيب' : 'أكمل الفراغ';
+            let html = `<div class="question-badge">${typeLabel}</div>`;
+            html += `<div class="question-text">${q.q}</div>`;
+
+            if (q.type === 'mcq') {
+                html += `<div class="options-grid">`;
+                let shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+                shuffledOptions.forEach(opt => {
+                    html += `<button class="option-btn" onclick="checkAnswer(this, '${opt}', '${q.answer}')">${opt}</button>`;
+                });
+                html += `</div>`;
+                card.innerHTML = html;
+            } 
+            else if (q.type === 'tf') {
+                html += `<div class="swipe-stamp stamp-right" id="stamp-right">صح ✅</div>`;
+                html += `<div class="swipe-stamp stamp-left" id="stamp-left">خطأ ❌</div>`;
+                html += `<div style="display:flex; justify-content:space-between; color:var(--text-muted); font-size:14px; margin-top:auto;">
+                            <span>👈 اسحب للخطأ</span>
+                            <span>اسحب للصح 👉</span>
+                         </div>`;
+                card.innerHTML = html;
+                
+                // إضافة أحداث السحب
+                card.addEventListener('mousedown', dragStart);
+                card.addEventListener('touchstart', dragStart, {passive: true});
+                document.addEventListener('mousemove', dragMove);
+                document.addEventListener('touchmove', dragMove, {passive: false});
+                document.addEventListener('mouseup', dragEnd);
+                document.addEventListener('touchend', dragEnd);
+            }
+            else if (q.type === 'fill') {
+                html += `<div style="display:flex; flex-direction:column; gap:15px; margin-top:20px;">
+                            <input type="text" id="fill-input" placeholder="اكتب الإجابة هنا..." style="padding:15px; border-radius:10px; border:2px solid var(--border-color); background:var(--bg-color); color:var(--text-main); font-size:16px; text-align:center;">
+                            <button class="start-btn" onclick="checkFillAnswer('${q.answer}')">تحقق</button>
+                         </div>`;
+                card.innerHTML = html;
+            }
+            else if (q.type === 'arrange') {
+                arrangeSelection = [];
+                expectedArrange = q.answer;
+                html += `<div class="arrange-container">`;
+                let shuffled = [...q.options].sort(() => Math.random() - 0.5);
+                shuffled.forEach(opt => {
+                    html += `<div class="arrange-item" onclick="selectArrange(this, '${opt}')">${opt}</div>`;
+                });
+                html += `</div>`;
+                html += `<div class="arrange-result" id="arrange-result"></div>`;
+                card.innerHTML = html;
+            }
+            
+            area.appendChild(card);
+            activeCard = card;
+            
+            if (document.getElementById('mode-select').value === 'hardcore') {
+                startTimer();
+            }
+        }
+
+        // --- ميكانيكية السحب (Tinder Style) لأسئلة الصح والخطأ ---
+        function dragStart(e) {
+            if (e.target.tagName.toLowerCase() === 'button' || currentQuestions[currentIndex].type !== 'tf') return;
+            isDragging = true;
+            activeCard.style.transition = 'none';
+            startX = e.type.includes('mouse') ? e.pageX : e.touches[0].clientX;
+        }
+
+        function dragMove(e) {
+            if (!isDragging) return;
+            e.preventDefault();
+            currentX = e.type.includes('mouse') ? e.pageX : e.touches[0].clientX;
+            let deltaX = currentX - startX;
+            let rotate = deltaX * 0.05;
+            
+            activeCard.style.transform = `translateX(${deltaX}px) rotate(${rotate}deg)`;
+
+            // إظهار الختم (صح/خطأ) بناءً على الاتجاه
+            let rightStamp = document.getElementById('stamp-right');
+            let leftStamp = document.getElementById('stamp-left');
+            
+            if (deltaX > 0) {
+                rightStamp.style.opacity = Math.min(deltaX / 100, 1);
+                leftStamp.style.opacity = 0;
+            } else {
+                leftStamp.style.opacity = Math.min(Math.abs(deltaX) / 100, 1);
+                rightStamp.style.opacity = 0;
+            }
+        }
+
+        function dragEnd(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            let deltaX = currentX - startX;
+            activeCard.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
+            
+            const threshold = 90; // المسافة المطلوبة لاعتبارها إجابة
+            const q = currentQuestions[currentIndex];
+
+            if (deltaX > threshold) {
+                // سحب لليمين (صح)
+                activeCard.style.transform = `translateX(1000px) rotate(30deg)`;
+                activeCard.style.opacity = '0';
+                handleSwipeAnswer(true, q.answer);
+            } else if (deltaX < -threshold) {
+                // سحب لليسار (خطأ)
+                activeCard.style.transform = `translateX(-1000px) rotate(-30deg)`;
+                activeCard.style.opacity = '0';
+                handleSwipeAnswer(false, q.answer);
+            } else {
+                // تراجع (لم يصل للحد)
+                activeCard.style.transform = `translateX(0px) rotate(0deg)`;
+                document.getElementById('stamp-right').style.opacity = 0;
+                document.getElementById('stamp-left').style.opacity = 0;
+            }
+        }
+
+        function handleSwipeAnswer(userChoice, correctAnswer) {
+            clearInterval(timerInterval);
+            if (userChoice === correctAnswer) {
+                score.correct++;
+                showToast('كفو! إجابة صحيحة ✅', 'var(--success-color)');
+            } else {
+                score.wrong++;
+                showToast('للأسف إجابتك خاطئة ❌', 'var(--error-color)');
+            }
+            currentIndex++;
+            setTimeout(renderCard, 400);
+        }
+
+        // --- بقية أنواع الأسئلة ---
+        function checkAnswer(btn, selected, correct) {
+            clearInterval(timerInterval);
+            if (String(selected) === String(correct)) {
+                score.correct++;
+                btn.style.background = 'var(--success-color)';
+                btn.style.color = '#fff';
+                showToast('يا سلام عليك! ✅', 'var(--success-color)');
+            } else {
+                score.wrong++;
+                btn.style.background = 'var(--error-color)';
+                btn.style.color = '#fff';
+                showToast('معوض خير ❌', 'var(--error-color)');
+            }
+            
+            const allBtns = document.querySelectorAll('.option-btn');
+            allBtns.forEach(b => b.style.pointerEvents = 'none');
+            currentIndex++;
+            setTimeout(renderCard, 800);
+        }
+
+        function checkFillAnswer(correct) {
+            clearInterval(timerInterval);
+            let input = document.getElementById('fill-input').value.trim();
+            if(input === correct) {
+                score.correct++;
+                showToast('بطل! إجابة دقيقة ✅', 'var(--success-color)');
+            } else {
+                score.wrong++;
+                showToast(`الجواب الصحيح: ${correct}`, 'var(--error-color)');
+            }
+            currentIndex++;
+            setTimeout(renderCard, 1500);
+        }
+
+        function selectArrange(btn, item) {
+            if(btn.classList.contains('selected')) return;
+            btn.classList.add('selected');
+            arrangeSelection.push(item);
+            
+            let resDiv = document.getElementById('arrange-result');
+            resDiv.innerHTML += `<div class="arrange-tag">${item}</div>`;
+
+            if(arrangeSelection.length === expectedArrange.length) {
+                clearInterval(timerInterval);
+                let isCorrect = JSON.stringify(arrangeSelection) === JSON.stringify(expectedArrange);
+                if(isCorrect) {
+                    score.correct++;
+                    resDiv.style.borderColor = 'var(--success-color)';
+                    showToast('ترتيب سليم 100% ✅', 'var(--success-color)');
+                } else {
+                    score.wrong++;
+                    resDiv.style.borderColor = 'var(--error-color)';
+                    showToast('ترتيب خاطئ ❌', 'var(--error-color)');
+                }
+                currentIndex++;
+                setTimeout(renderCard, 1500);
+            }
+        }
+
+        function skipQuestion() {
+            clearInterval(timerInterval);
+            score.skipped++;
+            currentIndex++;
+            renderCard();
+        }
+
+        function showToast(msg, color) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.background = color;
+            toast.style.opacity = '1';
+            setTimeout(() => toast.style.opacity = '0', 1200);
+        }
+
+        function startTimer() {
+            let timeLeft = 100; 
+            const bar = document.getElementById('timer-bar');
+            bar.style.width = '100%';
+            clearInterval(timerInterval);
+            
+            timerInterval = setInterval(() => {
+                timeLeft -= 1; 
+                bar.style.width = timeLeft + '%';
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    showToast('انتهى الوقت ⏳', 'var(--error-color)');
+                    skipQuestion(); 
+                }
+            }, 100); // 10 ثواني
+        }
+
+        function endQuiz() {
+            document.getElementById('quiz-container').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'flex';
+            document.getElementById('skip-btn').style.display = 'none';
+            
+            const total = score.correct + score.wrong + score.skipped;
+            const percentage = total === 0 ? 0 : (score.correct / total) * 100;
+            
+            document.getElementById('final-score').innerText = `${score.correct} / ${total}`;
+            
+            let message = "";
+            if (percentage >= 90) message = "بطل ومؤرخ مستقبلي! قفلت المادة 🇸🇦👑";
+            else if (percentage >= 75) message = "أداء ممتاز جداً، راجع التريكات البسيطة وفالك الفل مارك 🌟";
+            else if (percentage >= 50) message = "نجحت، لكن تاريخنا يستحق تركيز أكثر.. يبيلك شدة حيل 📚";
+            else message = "الظاهر تحتاج دلة قهوة ومراجعة الملخص من جديد ☕😅";
+            
+            document.getElementById('final-message').innerText = message;
+        }
+    </script>
+      <div class="watermark">الفقير لله يوسف الشلوي</div>
+
+</body>
+</html>
